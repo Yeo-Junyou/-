@@ -33,18 +33,18 @@ cpSync('dist', at('dist'), { recursive: true })
 cpSync('LICENSE', at('LICENSE.txt'))
 cpSync(join(runtime, 'node.exe'), at('node.exe'))
 cpSync(join(runtime, 'LICENSE'), at('NODE-LICENSE.txt'))
-write(
-  at('Start.cmd'),
+const launcher = (args) =>
   [
     '@echo off',
     'setlocal',
     'chcp 65001 >nul',
-    'cd /d "%~dp0"',
-    '"%~dp0node.exe" "%~dp0desktop.cjs"',
+    'cd /d "%~dp0" || (pause & exit /b 1)',
+    '"%~dp0node.exe" "%~dp0desktop.cjs"' + args,
     'if errorlevel 1 pause',
     '',
-  ].join('\r\n'),
-)
+  ].join('\r\n')
+write(at('Start.cmd'), launcher(''))
+write(at('Manual.cmd'), launcher(' --manual'))
 write(at('README.txt'), '\uFEFF' + read('docs/windows.md', 'utf8').replace(/\r?\n/g, '\r\n'))
 const packages = new Set([
   'node_modules/react',
