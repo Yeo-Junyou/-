@@ -2,15 +2,22 @@
 
 给一个人管理两家马来西亚 TikTok Shop 店铺用的中文提醒工具。手机和电脑访问同一台服务器，按店铺分别设置预警、关联采购单并同步处理状态。支持安装为 PWA。
 
+**[下载 Windows 64 位本机检测版（约 36 MB）](https://raw.githubusercontent.com/Yeo-Junyou/-/windows-v1.1.0/ParcelBell-Windows-x64.zip)** · [查看密钥输入框](docs/connection-check.png) · [版本说明与校验值](https://github.com/Yeo-Junyou/-/releases/tag/v1.1.0)
+
 ![电脑演示界面](docs/desktop.png)
 
 [查看手机界面](docs/mobile.png) · [接入数据与部署](docs/setup.md) · [MIT 许可](LICENSE)
 
 ## Windows 本机检测
 
-已拿到便携包时，先全部解压，双击 `Start.cmd` 打开本机检测窗口。详见[Windows 说明](docs/windows.md)。从源码运行可使用 Node.js 24，依次执行 `npm ci`、`npm run build`、`npm run desktop`。在非 Windows 系统请手动打开终端给出的本机一次性地址。
+1. 在 Windows 电脑上点击上方下载链接，用 Edge 或 Chrome 按 **Ctrl + J** 找到 `ParcelBell-Windows-x64.zip`。如果没有开始下载，请[打开文件页](https://github.com/Yeo-Junyou/-/blob/windows-v1.1.0/ParcelBell-Windows-x64.zip)，点击下载箭头（Download raw file）。
+2. 右键点击压缩包，选择「全部解压缩」。进入解压后的 `ParcelBell` 文件夹，双击 **Start.cmd** 并保持命令窗口开启。
+3. 如果浏览器没有自动打开，把命令窗口里以 `http://127.0.0.1:` 开头的完整一次性地址复制到这台电脑的浏览器地址栏。请勿分享这个地址。
+4. 按[Windows 图文说明](docs/windows.md)复制货叮咚 MCP Key。只在刚打开的本机「货叮咚连接检测」窗口粘贴，点「开始只读检测」。
 
 本机检测只获取货叮咚 MCP 工具目录。检测报告不包含业务记录，检测通过后还要按实际工具配置后台同步。请勿将密钥、客户信息或报告提交到公开仓库。
+
+从源码运行可使用 Node.js 24，依次执行 `npm ci`、`npm run build`、`npm run desktop`。在非 Windows 系统请手动打开终端给出的本机一次性地址。
 
 ## 先试用
 
