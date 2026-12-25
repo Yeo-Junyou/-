@@ -62,7 +62,25 @@ women,TEST1002,女装衬衫,2025-04-01 10:00,2025-04-03 16:00,HDD1002,250401-000
 
 登录[货叮咚](https://www.huodingdong.com/mcp.html)，在「系统 → 开放平台」查看当前账号可用的服务、授权方式、店铺编号与订单查询字段。确认能否同时获得 TikTok 订单号、采购单号、拼多多付款时间、商家发货状态、末端轨迹和实际发货截止时间。
 
-内置读取器适合返回完整增量列表的 HTTPS GET + Bearer 服务。下面是**自有适配服务的示例契约**，不是货叮咚官方接口地址。若账号需要签名、分页、MCP 或其他字段，请先按官方文档在可信服务中转换，或采用第 5 节。
+### 4.1 检查 MCP 目录
+
+[官方教程](https://www.huodingdong.com/help/settings/340.html)给出的地址为 `https://mcp.huodingdong.com/mcp`，使用 Streamable HTTP 和 `X-Mcp-Key`。本机版的操作见[Windows 说明](windows.md)。也可在个人版服务器的私有 `.env` 设置 `HDD_MCP_KEY` 后重启，登录后点「平台连接 → 管理 → 检测货叮咚连接」。托管版的检测只使用服务端全局密钥。演示环境不提供输入密钥的表单。
+
+检测通过 MCP 握手和分页的 `tools/list` 列出工具，不调用业务工具。按关键词筛选的报告仅供配置参考。请使用权限尽可能小的账号。请勿将真实密钥或检测报告推到 GitHub。
+
+### 4.2 确认权限后按店同步
+
+仅适用于已人工确认只读、可按店铺及更新起点返回完整增量列表的工具。需要先核对工具说明、参数单位、输出路径和真实状态值。目录的只读标记是服务端提示，不能代替账号权限控制和人工确认。
+
+- `HDD_MCP_KEY` 为两店共用密钥，也可分别使用 `KIDS_HDD_MCP_KEY`、`WOMEN_HDD_MCP_KEY` 覆盖。每个店铺分别配置 `KIDS_HDD_SHOP` 或 `WOMEN_HDD_SHOP`。服务端会拒绝同一个 ID 同时绑定两店。
+- `HDD_MCP_TOOL` 填写已确认的确切工具名。程序每次同步前检查工具目录，只允许同名唯一、明确标注 `readOnlyHint: true` 且未标注破坏性操作的工具。缺少只读提示时保持停用，改用 CSV 或已验证的自有适配服务。
+- `HDD_MCP_ARGS` 依据实际参数配置 JSON。例如 `{"shopId":"{shop}","updatedFrom":"{since}"}`，占位符必须是完整值，分别替换为店铺 ID 字符串和 Unix 秒。这两个参数名只是示例。填写时用单引号包住整个 JSON。
+- `HDD_MAP` 使用下方示例的映射格式，依据实际返回的 structuredContent 或单个 JSON 文本块修改。必须确认一次查询能覆盖全部增量，如有更多页标记请配置 `more`。返回存在后续页时会拒绝写入，避免错误推进游标。拆包、按件返回、分页或需组合多个查询的接口须另做适配。
+- 两家店的工具、参数、店铺编号及映射尚未验证前，请保持 `HDD_MCP_TOOL` 和 `HDD_MCP_ARGS` 为空。配置全局密钥本身不会启用轮询。开启后默认每 60 秒轮询一次，请根据账号限额调整。
+
+### 4.3 其他接入方式
+
+内置读取器适合返回完整增量列表的 HTTPS GET + Bearer 服务。下面是**自有适配服务的示例契约**，不是货叮咚官方接口地址。若账号需要签名、分页或其他字段，请先按官方文档在可信服务中转换，或采用第 5 节。
 
 ```dotenv
 HDD_URL=https://erp-adapter.example.com/orders?shop={shop}&since={since}
@@ -89,3 +107,14 @@ curl --fail-with-body -X POST 'https://orders.example.com/api/bridge/pdd/kids' \
 ## 6. 上线核验
 
 先用两店各一张不含个人信息的测试单。核对订单号、支付时间、时区、时限和关联，模拟一次超时以及随后正常发货，确认手机和电脑各收到一次提醒。再检查首派失败、重派、签收和评分记录。在核实持续同步稳定以前，保留平台原生提醒。
+
+
+## 7. 构建 Windows 本机包
+
+安装依赖并构建前端后，下载 [Node.js v24.22.3 Windows x64](https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-x64.zip)，按[官方摘要](https://nodejs.org/dist/v24.22.3/SHASUMS256.txt)校验并解压。在项目根目录运行以下命令。输出目录必须尚不存在，脚本会验证 node.exe 的 SHA-256 并复制运行时及第三方许可。
+
+```sh
+node scripts/windows.mjs /path/to/node-v24.22.3-win-x64 portable
+```
+
+只打包**尚未启动过**的输出目录，以免带入本机数据库。

@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { check, DAY, shops, keyOf } from './rules.js'
+import { orderArgs, queryHdd } from './hdd-mcp.js'
 
 // TikTok Shop Open Platform v202309. Use the same bytes for signing and POST.
 export function signedRequest(path, params, payload, appKey, secret, token, now = Date.now()) {
@@ -193,20 +194,35 @@ export function createSync(db, env, changed, client = fetch) {
           check(!errors, '部分轨迹读取失败')
         }
     }
-    if (remote && hddToken && env.HDD_URL && env.HDD_MAP) {
+    const key = env[prefix + 'HDD_MCP_KEY'] || env.HDD_MCP_KEY
+    const useMcp = key && env.HDD_MCP_TOOL && env.HDD_MCP_ARGS
+    const useGet = hddToken && env.HDD_URL
+    if (remote && env.HDD_MAP && (useMcp || useGet)) {
+      check(!(useMcp && useGet), '同一店铺请只配置一种货叮咚查询方式')
       check(!codes.has('hdd' + remote), '两店不能使用同一个货叮咚店铺 ID')
       codes.add('hdd' + remote)
       jobs[shop + ':hdd'] = async () => {
         const start = Date.now()
-        const cursor = 'hddSince:' + shop
-        const url = new URL(
-          env.HDD_URL.replaceAll('{shop}', encodeURIComponent(remote)).replaceAll(
-            '{since}',
-            String(Math.floor(db.get(cursor, start - 7 * DAY) / 1000) - 120),
-          ),
-        )
-        check(url.protocol === 'https:', '需要 HTTPS')
-        const res = await request(url, { headers: { Authorization: 'Bearer ' + hddToken } }, client)
+        const cursor = ['hddSince', shop, remote, useMcp ? env.HDD_MCP_TOOL : 'get'].join(':')
+        const since = Math.floor(db.get(cursor, start - 7 * DAY) / 1000) - 120
+        let res
+        if (useMcp) {
+          res = await queryHdd(
+            key,
+            env.HDD_MCP_TOOL,
+            orderArgs(env.HDD_MCP_ARGS, remote, since),
+            client,
+          )
+        } else {
+          const url = new URL(
+            env.HDD_URL.replaceAll('{shop}', encodeURIComponent(remote)).replaceAll(
+              '{since}',
+              String(since),
+            ),
+          )
+          check(url.protocol === 'https:', '需要 HTTPS')
+          res = await request(url, { headers: { Authorization: 'Bearer ' + hddToken } }, client)
+        }
         const fields = JSON.parse(env.HDD_MAP)
         if (fields.more) check(!atPath(res, fields.more), '请先汇总所有分页')
         const rows = mapHdd(res, { name: shop, remote }, fields)

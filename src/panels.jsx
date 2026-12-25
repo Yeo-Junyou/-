@@ -1,12 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import {
-  Copy,
-  ChevronRight,
-  BellRing,
-  MonitorSmartphone,
-  LogOut,
-  ArrowRight,
-} from 'lucide-react'
+import { Copy, ChevronRight, BellRing, MonitorSmartphone, LogOut, ArrowRight } from 'lucide-react'
 import {
   stores,
   platforms,
@@ -386,7 +379,7 @@ export function Score({ data, editing, close, save, chosen, open }) {
     </>
   )
 }
-export function Connections({ close, chosen, data }) {
+export function Connections({ close, chosen, data, open }) {
   return (
     <Dialog title="平台连接" close={close}>
       {data.demo && <Note />}
@@ -397,9 +390,19 @@ export function Connections({ close, chosen, data }) {
             {id === 'tt'
               ? '在服务端分别配置两家店铺的访问令牌和 shop_cipher 后，定时读取订单。已授权货叮咚的店铺也可以走货叮咚数据源。'
               : id === 'hdd'
-                ? '在货叮咚「系统 → 开放平台」核实订单与采购字段。按文档配置查询地址、字段映射和店铺授权，也可导入 CSV。'
+                ? '在货叮咚「系统 → 开放平台 → MCP 管理」确认已开通。先检测工具，再核对两家店铺和订单字段。'
                 : '优先从货叮咚同步已关联的采购信息。也可从拼多多复制订单号和付款时间到订单关联页，发货后更新勾选。'}
           </p>
+          {id === 'hdd' && (
+            <button
+              type="button"
+              className="inspectEntry"
+              onClick={() => open({ type: 'inspect' })}
+            >
+              {data.hddCheck ? '检测货叮咚连接' : '查看 MCP 接入步骤'}
+              <ArrowRight size={16} />
+            </button>
+          )}
           {chosen.map((s) => {
             const sync = data.sync[s + ':' + id],
               bridge = data.bridge[s + ':' + id]

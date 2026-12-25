@@ -6,6 +6,7 @@ import { check, settings, validateShop, InputError } from './rules.js'
 import { createSync } from './connectors.js'
 import { createPush, validateSubscription } from './notify.js'
 import { seed } from './demo.js'
+import { inspectHdd } from './hdd-mcp.js'
 
 function equal(a, b) {
   return (
@@ -15,7 +16,10 @@ function equal(a, b) {
     timingSafeEqual(Buffer.from(a), Buffer.from(b))
   )
 }
-export function buildApp(db, { demo = false, env = process.env, client, send } = {}) {
+export function buildApp(
+  db,
+  { demo = false, desktop = false, env = process.env, client, send } = {},
+) {
   const app = express()
   if (demo) {
     env = {}
@@ -24,7 +28,8 @@ export function buildApp(db, { demo = false, env = process.env, client, send } =
       db.set('seeded', true)
     }
   }
-  const password = env.APP_PASSWORD
+  let password = env.APP_PASSWORD
+  check(!desktop || (!demo && env.ALLOW_HTTP_LOCAL === '1'), '桌面模式只能在本机运行')
   check(
     demo || password?.length >= 16,
     '请在 .env 设置至少 16 位随机 APP_PASSWORD，试用请运行 npm run demo',
@@ -44,6 +49,17 @@ export function buildApp(db, { demo = false, env = process.env, client, send } =
     (secure ? '; Secure' : '')
   app.disable('x-powered-by')
   app.use((req, res, next) => {
+    if (desktop) {
+      const host = '127.0.0.1:' + req.socket.localPort
+      if (
+        req.socket.remoteAddress !== '127.0.0.1' ||
+        req.headers.host !== host ||
+        (req.method === 'POST' && req.headers.origin !== 'http://' + host)
+      ) {
+        return res.status(403).json({ error: '请在本机启动的页面操作' })
+      }
+      res.set('X-Frame-Options', 'DENY')
+    }
     res.set({
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
@@ -69,6 +85,7 @@ export function buildApp(db, { demo = false, env = process.env, client, send } =
     (req, res) => {
       if (!demo && !equal(req.body?.password, password))
         return res.status(401).json({ error: '访问密码有误' })
+      if (desktop) password = undefined
       const ts = String(Date.now() + 30 * 86400000)
       res.set('Set-Cookie', cookie(ts + '.' + sign(ts), 30 * 86400)).json({ ok: true })
     },
@@ -116,6 +133,8 @@ export function buildApp(db, { demo = false, env = process.env, client, send } =
     res.json({
       ...db.snapshot(),
       demo,
+      desktop,
+      hddCheck: demo ? null : desktop ? 'local' : env.HDD_MCP_KEY ? 'server' : null,
       bridge,
       sync: sync.status(),
       pushKey: push.publicKey,
@@ -123,6 +142,22 @@ export function buildApp(db, { demo = false, env = process.env, client, send } =
       lastPushFailure: db.get('pushError'),
     })
   })
+  app.post(
+    '/api/hdd/inspect',
+    rateLimit({
+      limit: 6,
+      windowMs: 60000,
+      legacyHeaders: false,
+      message: { error: '检测过于频繁，请稍后再试。' },
+    }),
+    async (req, res) => {
+      check(!demo, '演示版不接收密钥')
+      if (!desktop) check(!Object.hasOwn(req.body || {}, 'key'), '请在服务器配置密钥')
+      const key = desktop ? req.body?.key : env.HDD_MCP_KEY
+      if (desktop && req.body) delete req.body.key
+      res.json(await inspectHdd(key, client))
+    },
+  )
   app.post('/api/logout', (req, res) => {
     if (req.body?.endpoint) db.forget(req.body.endpoint)
     res.set('Set-Cookie', cookie('', 0)).json({ ok: true })
@@ -195,16 +230,14 @@ export function buildApp(db, { demo = false, env = process.env, client, send } =
   app.use(express.static('dist'))
   app.use((err, req, res, next) => {
     const bad = err instanceof InputError || err.status === 400 || err.status === 413
-    res
-      .status(bad ? 400 : 500)
-      .json({
-        error:
-          err instanceof InputError
-            ? err.message
-            : bad
-              ? '请求格式不正确或数据过大'
-              : '操作失败，请检查服务器配置',
-      })
+    res.status(bad ? 400 : 500).json({
+      error:
+        err instanceof InputError
+          ? err.message
+          : bad
+            ? '请求格式不正确或数据过大'
+            : '操作失败，请检查服务器配置',
+    })
   })
   return { app, sync, changed }
 }

@@ -1,14 +1,5 @@
 import React, { useEffect, useRef } from 'react'
-import {
-  X,
-  ArrowUpRight,
-  ShoppingBag,
-  Heart,
-  Box,
-  Shirt,
-  Star,
-  CheckCircle,
-} from 'lucide-react'
+import { X, ArrowUpRight, ShoppingBag, Heart, Box, Shirt, Star, CheckCircle } from 'lucide-react'
 export const stores = { kids: '童装店', women: '女装店' }
 export const platforms = {
   tt: ['TikTok Shop', 'https://seller.tiktokshopglobalselling.com/'],

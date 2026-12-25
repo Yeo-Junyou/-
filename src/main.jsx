@@ -40,6 +40,7 @@ import {
   PlatformIcon,
 } from './ui'
 import { OrderForm, Settings, Score, Import, Detail, Connections, Share } from './panels'
+import { HddInspector } from './inspector'
 import './style.css'
 
 const pages = [
@@ -140,7 +141,19 @@ function App() {
     }
   }
   useEffect(() => {
-    refresh()
+    const launch = location.hash.match(/^#launch=([a-zA-Z0-9_-]{43})$/)
+    if (launch && location.hostname === '127.0.0.1') {
+      history.replaceState({}, '', location.pathname)
+      request('login', { password: launch[1] })
+        .then(async () => {
+          await refresh()
+          open({ type: 'inspect' })
+        })
+        .catch(() => {
+          setLoginError('本机链接已失效，请关闭窗口并重新启动包裹铃。')
+          setData(null)
+        })
+    } else refresh()
     const update = () => refresh()
     const timer = setInterval(update, 15000)
     window.addEventListener('focus', update)
@@ -565,6 +578,7 @@ function App() {
       {modal?.type === 'import' && <Import {...context} />}
       {modal?.type === 'detail' && <Detail {...context} {...modal} />}
       {modal?.type === 'connections' && <Connections {...context} chosen={chosen} />}
+      {modal?.type === 'inspect' && <HddInspector {...context} />}
       {modal?.type === 'share' && <Share {...context} pdd={modal.pdd} />}
       {toaster &&
         createPortal(

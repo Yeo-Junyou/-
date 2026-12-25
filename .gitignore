@@ -10,3 +10,6 @@ data/
 *.xlsx
 coverage/
 .DS_Store
+portable/
+*.zip
+parcel-bell-mcp.json

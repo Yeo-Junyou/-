@@ -1,6 +1,6 @@
 {
   "name": "parcel-bell",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "包裹铃 · 马来西亚双店履约提醒",
   "type": "module",
   "license": "MIT",
@@ -12,9 +12,11 @@
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server/index.js",
     "demo": "node server/index.js --demo",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "desktop": "node server/desktop.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "csv-parse": "^7.0.3",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
@@ -25,6 +27,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.4.0",
+    "esbuild": "^0.28.2",
     "prettier": "^3.10.3",
     "vite": "^8.4.6"
   }

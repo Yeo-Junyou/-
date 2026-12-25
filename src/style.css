@@ -1506,3 +1506,95 @@ summary {
     padding-left: 34px;
   }
 }
+
+.inspectEntry {
+  color: var(--accent);
+  font-size: 13px;
+  margin: 6px 0 12px;
+}
+.inspect .endpoint,
+.inspect .privacy,
+.inspect .keyLabel span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.inspect .endpoint {
+  padding: 15px;
+  background: #f7f8fa;
+  border-radius: 13px;
+}
+.inspect .platform {
+  width: 37px;
+  height: 37px;
+  border-radius: 11px;
+}
+.inspect .endpoint small {
+  display: block;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.inspect ol {
+  padding: 0;
+  list-style: none;
+  counter-reset: setup;
+  margin: 20px 0;
+}
+.inspect li {
+  padding-left: 34px;
+  position: relative;
+  line-height: 1.7;
+  color: #464c58;
+  margin-bottom: 13px;
+}
+.inspect li::before {
+  counter-increment: setup;
+  content: counter(setup);
+  background: #fff0e9;
+  color: var(--accent);
+  font-weight: 600;
+  border-radius: 50%;
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+}
+.inspect .privacy {
+  background: #eef9f4;
+  color: #237459;
+  border-radius: 10px;
+  padding: 13px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.inspect .primary {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+}
+.inspect .keyLabel {
+  margin-top: 21px;
+  gap: 10px;
+}
+.inspect .keyLabel small {
+  line-height: 1.5;
+}
+.inspect a {
+  display: flex;
+  margin: 20px auto 0;
+  width: fit-content;
+}
+.inspectDone h3 {
+  color: #237459;
+}
+.inspectDone .row {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.inspectDone .row span {
+  color: #6e7181;
+}
