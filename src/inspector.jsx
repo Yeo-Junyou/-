@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   LoaderCircle,
   KeyRound,
+  Table2,
 } from 'lucide-react'
 import { Dialog, PlatformIcon } from './ui'
 
@@ -15,12 +16,79 @@ function download(report) {
   )
   const a = document.createElement('a')
   a.href = objectURL
-  a.download = 'parcel-bell-mcp.json'
+  a.download = 'parcel-bell-mcp-v2.json'
   a.click()
   setTimeout(() => URL.revokeObjectURL(objectURL), 5000)
 }
 
-export function HddInspector({ data, request, close }) {
+const reasons = {
+  unknown: '未声明只读权限，暂不查询订单。',
+  notReadOnly: '工具明确标为非只读，已阻止调用。',
+  destructive: '工具标注可能修改数据，已阻止调用。',
+  duplicate: '发现多个同名订单工具，暂不调用。',
+  missing: '未找到对应的订单查询工具。',
+  unsupported: '查询参数不支持按单店核验，暂不调用。',
+  readOnly: '工具标为只读。可按店铺请求一条记录，核对返回字段。',
+}
+function OrderSample({ request, report, setReport }) {
+  const [error, warn] = useState(''),
+    [busy, lock] = useState(false)
+  async function sample(e) {
+    e.preventDefault()
+    const form = e.currentTarget
+    if (busy) return
+    const key = form.elements.key.value.trim(),
+      shop = form.elements.shop.value.trim()
+    form.elements.key.value = ''
+    warn('')
+    lock(true)
+    try {
+      const sample = await request('hdd/sample', { key, shop, confirm: true })
+      setReport({ ...report, sample })
+      form.reset()
+    } catch (e) {
+      warn(e.message)
+    } finally {
+      lock(false)
+    }
+  }
+  return (
+    <details>
+      <summary>可选 · 核对单店订单字段</summary>
+      <p>
+        请使用只具备查询权限的账号。程序只请求第 1 页的 1 条订单，丢弃字段值，不导入、不修改订单。
+      </p>
+      <form onSubmit={sample} autoComplete="off">
+        <label>
+          平台店铺 ID
+          <input name="shop" required maxLength={80} placeholder="仅填写一家 TikTok 店铺的 ID" />
+        </label>
+        <label>
+          再次输入 MCP Key
+          <input name="key" required type="password" autoComplete="off" maxLength={2048} />
+        </label>
+        <label className="tick">
+          <input type="checkbox" required />
+          同意查询这家店的订单结构一次
+        </label>
+        <button className="primary" disabled={busy}>
+          {busy ? '正在核对…' : '核对字段'}
+        </button>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+      </form>
+      {report.sample && (
+        <p>
+          本次识别了 {report.sample.fields.length} 个结构项，已更新检测报告。空列表也会有外层字段。
+        </p>
+      )}
+    </details>
+  )
+}
+export function HddInspector({ data, request, close, open }) {
   const [report, setReport] = useState(),
     [busy, wait] = useState(false),
     [error, warn] = useState('')
@@ -56,28 +124,49 @@ export function HddInspector({ data, request, close }) {
             <small>https://mcp.huodingdong.com/mcp</small>
           </div>
         </div>
+        {local && (
+          <button className="tableEntry" onClick={() => open({ type: 'table' })} disabled={busy}>
+            <Table2 size={18} />
+            导入订单表 · 无需密钥
+          </button>
+        )}
         {report ? (
           <div className="inspectDone">
             <h3 className="inline">
               <CheckCircle2 size={20} />
               已连接 · 共 {report.total} 个工具
             </h3>
-            <p>以下数量按工具说明和字段匹配。实际可查的店铺与订单字段还需确认。</p>
-            {report.categories.map((c) => (
-              <div key={c} className="row">
-                <b>{c}</b>
-                <span>
-                  {report.tools.filter((t) => t.categories.includes(c)).length} 个相关工具
-                </span>
-              </div>
-            ))}
+            <div className="orderCheck">
+              <b>订单查询 · hdd_order_search</b>
+              <p>{reasons[report.orderCheck?.state] || '请重新检测。'}</p>
+              <small>目录检测未读取订单，自动同步未开启。可先导入表格生成提醒。</small>
+            </div>
+            {local && report.orderCheck?.state === 'readOnly' && (
+              <OrderSample request={request} report={report} setReport={setReport} />
+            )}
+            <details>
+              <summary>查看工具及只读声明</summary>
+              {report.tools.map((tool, i) => (
+                <div key={i} className="row">
+                  <span>{tool.name}</span>
+                  <b>
+                    {
+                      {
+                        unknown: '未声明',
+                        notReadOnly: '非只读',
+                        destructive: '可能修改',
+                        readOnly: '只读',
+                      }[tool.access]
+                    }
+                  </b>
+                </div>
+              ))}
+            </details>
             <button className="primary" onClick={() => download(report)}>
               <Download size={17} />
               下载检测报告
             </button>
-            <p>
-              报告只保留工具名称、类别、只读标记和字段名。核对后可将 JSON 文件交给开发者配置同步。
-            </p>
+            <p>报告包含工具名、只读声明和字段结构，不包含订单值或密钥。分享前请先核对。</p>
             <button className="subtle" onClick={() => setReport(null)}>
               重新检测
             </button>

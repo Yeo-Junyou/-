@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Store } from '../server/store.js'
 import { buildApp } from '../server/app.js'
 import { createSync } from '../server/connectors.js'
-import { endpoint, inspectHdd, queryHdd, orderArgs } from '../server/hdd-mcp.js'
+import { endpoint, inspectHdd, inspectOrderFields, queryHdd, orderArgs } from '../server/hdd-mcp.js'
 
 const key = 'only-for-unit-tests'
 const tool = {
@@ -74,11 +74,13 @@ for (const sse of [false, true]) {
         'tools/list',
         'tools/list',
       ])
-      assert.deepEqual(report.tools[0].input, ['shopId', 'changedSince'])
-      assert.equal(report.tools[0].readOnly, true)
-      assert.deepEqual(report.tools[0].output, ['rows'])
+      assert.deepEqual(report.tools[1].input, ['shopId', 'changedSince'])
+      assert.equal(report.tools[1].readOnly, true)
+      assert.deepEqual(report.tools[1].output, ['rows'])
       assert.ok(!JSON.stringify(report).includes(key))
-      assert.equal(report.tools.length, 1)
+      assert.equal(report.tools.length, 2)
+      assert.equal(report.tools[0].access, 'unknown')
+      assert.equal(report.orderCheck.state, 'missing')
     },
   )
 }
@@ -194,4 +196,155 @@ test('demo rejects checks even with a configured key', async (t) => {
   const { post } = await server(t, { demo: true, client: http, env: { HDD_MCP_KEY: key } })
   assert.equal((await post('hdd/inspect', { key })).status, 400)
   assert.equal(methods.length, 0)
+})
+
+const catalogTool = {
+  name: 'hdd_order_search',
+  inputSchema: {
+    type: 'object',
+    required: ['platform'],
+    properties: {
+      platform: { type: 'string', enum: ['TikTok', 'other'] },
+      platform_shop_id: { type: 'string' },
+      page: { type: 'integer' },
+      page_size: { type: 'integer' },
+    },
+  },
+  outputSchema: {
+    type: 'object',
+    properties: {
+      data: {
+        type: 'object',
+        properties: {
+          rows: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                platform_shop_id: { type: 'string' },
+                order_sn: { type: 'string', default: key },
+                receiver_phone: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+      meta: { type: 'object' },
+      error: { type: 'string' },
+    },
+  },
+  annotations: { readOnlyHint: true },
+}
+test('order directory distinguishes missing hints, negative hints, unsafe and ambiguous entries', async () => {
+  for (const [list, state] of [
+    [[{ ...catalogTool, annotations: undefined }], 'unknown'],
+    [[{ ...catalogTool, annotations: { readOnlyHint: false } }], 'notReadOnly'],
+    [
+      [{ ...catalogTool, annotations: { readOnlyHint: true, destructiveHint: true } }],
+      'destructive',
+    ],
+    [[catalogTool, catalogTool], 'duplicate'],
+    [
+      [
+        {
+          ...catalogTool,
+          inputSchema: { type: 'object', properties: { platform: { type: 'string' } } },
+        },
+      ],
+      'unsupported',
+    ],
+    [[], 'missing'],
+  ]) {
+    const { http, methods } = mock({ list })
+    const report = await inspectHdd(key, http)
+    assert.equal(report.orderCheck.state, state)
+    await assert.rejects(inspectOrderFields(key, 'sample', http), /只读/)
+    assert.ok(!methods.includes('tools/call'))
+  }
+})
+test('desktop structure check requires consent, uses one named tool, and never stores or returns values', async (t) => {
+  const { http, methods } = mock({
+    list: [catalogTool],
+    reply: ({ name, arguments: args }) => {
+      assert.equal(name, 'hdd_order_search')
+      assert.deepEqual(args, {
+        platform: 'TikTok',
+        platform_shop_id: 'sample',
+        page: 1,
+        page_size: 1,
+      })
+      return {
+        content: [],
+        structuredContent: {
+          data: {
+            rows: [
+              {
+                order_sn: 'test-private',
+                platform_shop_id: 'sample',
+                receiver_phone: 'sensitive',
+                someone: 'other',
+                address: key,
+              },
+            ],
+          },
+        },
+      }
+    },
+  })
+  const password = 'only-a-simulated-local-login'
+  const { post, db } = await server(t, {
+    desktop: true,
+    client: http,
+    env: { APP_PASSWORD: password, ALLOW_HTTP_LOCAL: '1' },
+  })
+  const input = { key, shop: 'sample', confirm: true }
+  assert.equal((await post('hdd/sample', input)).status, 401)
+  const cookie = (await post('login', { password })).headers.get('set-cookie').split(';')[0]
+  assert.equal((await post('hdd/sample', { ...input, confirm: false }, { cookie })).status, 400)
+  assert.equal(methods.length, 0)
+  const report = await inspectHdd(key, http)
+  assert.ok(report.orderCheck.fields.some((f) => f.path === 'data.rows[].order_sn'))
+  assert.ok(!JSON.stringify(report).includes(key))
+  assert.ok(!JSON.stringify(report).includes('receiver_phone'))
+  const response = await post('hdd/sample', input, { cookie })
+  assert.equal(response.status, 200)
+  const shape = await response.text()
+  assert.match(shape, /order_sn/)
+  for (const text of [key, 'test-private', 'sample', 'someone', 'receiver_phone', 'sensitive'])
+    assert.ok(!shape.includes(text))
+  assert.equal(methods.filter((m) => m === 'tools/call').length, 1)
+  assert.equal(db.list().length, 0)
+  assert.ok(!JSON.stringify(db.db.prepare('SELECT * FROM kv').all()).includes(key))
+})
+test('sample checks shop mismatch, page constraints and protects long identifiers', async () => {
+  const { http } = mock({
+    list: [catalogTool],
+    reply: () => ({
+      content: [
+        { type: 'text', text: JSON.stringify({ data: [{ platform_shop_id: 'not-same' }] }) },
+      ],
+    }),
+  })
+  await assert.rejects(inspectOrderFields(key, 'one', http), /匹配/)
+  for (const override of [
+    { page_size: { type: 'integer', minimum: 10 } },
+    { platform_shop_id: { type: 'integer' } },
+  ]) {
+    const tool = structuredClone(catalogTool)
+    Object.assign(tool.inputSchema.properties, override)
+    const src = mock({ list: [tool] })
+    await assert.rejects(inspectOrderFields(key, '12345678901234567890', src.http))
+    assert.ok(!src.methods.includes('tools/call'))
+  }
+})
+
+test('sample requests reject wildcard-like shop IDs and remote batches that ignore page size', async () => {
+  const { http, methods } = mock({
+    list: [catalogTool],
+    reply: () => ({ content: [], structuredContent: { data: { orders: [{}, {}] } } }),
+  })
+  for (const shop of ['all', '0', '-1', 'null', '*'])
+    await assert.rejects(inspectOrderFields(key, shop, http), /店铺 ID/)
+  assert.ok(!methods.includes('tools/call'))
+  await assert.rejects(inspectOrderFields(key, 'one', http), /多条/)
 })

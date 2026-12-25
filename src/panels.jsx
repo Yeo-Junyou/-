@@ -1,3 +1,4 @@
+import { DesktopAlerts } from './desktop-alerts'
 import React, { useState, useEffect } from 'react'
 import { Copy, ChevronRight, BellRing, MonitorSmartphone, LogOut, ArrowRight } from 'lucide-react'
 import {
@@ -441,7 +442,17 @@ async function device() {
 async function currentSub() {
   return (await device()).pushManager.getSubscription()
 }
-export function Settings({ data, shop, save, open, request, refresh, message, fail }) {
+export function Settings({
+  desktopAlerts,
+  data,
+  shop,
+  save,
+  open,
+  request,
+  refresh,
+  message,
+  fail,
+}) {
   const [s, select] = useState(shop),
     [on, toggle] = useState(false),
     [busy, setBusy] = useState(false)
@@ -570,48 +581,54 @@ export function Settings({ data, shop, save, open, request, refresh, message, fa
         <section className="card">
           <h2 className="inline">
             <MonitorSmartphone size={21} />
-            手机与电脑通知
+            {data.desktop ? '电脑通知' : '手机与电脑通知'}
           </h2>
-          <p>
-            {data.demo
-              ? '演示环境可以测试本机通知，不会发送真实订单推送。'
-              : !data.pushKey
-                ? '服务端尚未配置 PUSH_SUBJECT，当前仅支持站内提醒。'
-                : '已订阅 ' + data.devices + ' 台设备。请在每台设备上分别开启。'}
-          </p>
-          {data.lastPushFailure && (
-            <p className="error">上次推送异常 {fmt(data.lastPushFailure)}，请发送测试确认。</p>
-          )}
-          <div className="actions">
-            {data.demo ? (
-              <button disabled={busy} onClick={() => notify('test')}>
-                测试本机通知
-              </button>
-            ) : (
-              data.pushKey && (
-                <>
-                  <button
-                    disabled={busy}
-                    className={on ? '' : 'primary'}
-                    onClick={() => notify(on ? 'off' : 'on')}
-                  >
-                    {on ? '关闭本机通知' : '开启本机通知'}
+          {data.desktop ? (
+            <DesktopAlerts alerts={desktopAlerts} />
+          ) : (
+            <>
+              <p>
+                {data.demo
+                  ? '演示环境可以测试本机通知，不会发送真实订单推送。'
+                  : !data.pushKey
+                    ? '服务端尚未配置 PUSH_SUBJECT，当前仅支持站内提醒。'
+                    : '已订阅 ' + data.devices + ' 台设备。请在每台设备上分别开启。'}
+              </p>
+              {data.lastPushFailure && (
+                <p className="error">上次推送异常 {fmt(data.lastPushFailure)}，请发送测试确认。</p>
+              )}
+              <div className="actions">
+                {data.demo ? (
+                  <button disabled={busy} onClick={() => notify('test')}>
+                    测试本机通知
                   </button>
-                  {on && (
-                    <button disabled={busy} onClick={() => notify('test')}>
-                      发送测试
-                    </button>
-                  )}
-                </>
-              )
-            )}
-          </div>
-          <h3>安装到手机</h3>
-          <p>
-            iPhone 使用 iOS 16.4 或更新版本，在 Safari 里点分享 →
-            添加到主屏幕，从桌面图标打开后允许通知。安卓和电脑可使用 Chrome 的安装应用功能。
-          </p>
-          <p>推送需要持续运行的 HTTPS 服务，并受浏览器及系统省电影响。</p>
+                ) : (
+                  data.pushKey && (
+                    <>
+                      <button
+                        disabled={busy}
+                        className={on ? '' : 'primary'}
+                        onClick={() => notify(on ? 'off' : 'on')}
+                      >
+                        {on ? '关闭本机通知' : '开启本机通知'}
+                      </button>
+                      {on && (
+                        <button disabled={busy} onClick={() => notify('test')}>
+                          发送测试
+                        </button>
+                      )}
+                    </>
+                  )
+                )}
+              </div>
+              <h3>安装到手机</h3>
+              <p>
+                iPhone 使用 iOS 16.4 或更新版本，在 Safari 里点分享 →
+                添加到主屏幕，从桌面图标打开后允许通知。安卓和电脑可使用 Chrome 的安装应用功能。
+              </p>
+              <p>推送需要持续运行的 HTTPS 服务，并受浏览器及系统省电影响。</p>
+            </>
+          )}
         </section>
         <section className="card">
           <div className="row">

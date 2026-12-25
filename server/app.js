@@ -6,7 +6,7 @@ import { check, settings, validateShop, InputError } from './rules.js'
 import { createSync } from './connectors.js'
 import { createPush, validateSubscription } from './notify.js'
 import { seed } from './demo.js'
-import { inspectHdd } from './hdd-mcp.js'
+import { inspectHdd, inspectOrderFields } from './hdd-mcp.js'
 
 function equal(a, b) {
   return (
@@ -158,6 +158,22 @@ export function buildApp(
       res.json(await inspectHdd(key, client))
     },
   )
+  if (desktop)
+    app.post(
+      '/api/hdd/sample',
+      rateLimit({
+        limit: 4,
+        windowMs: 60000,
+        legacyHeaders: false,
+        message: { error: '请稍后再试。' },
+      }),
+      async (req, res) => {
+        check(req.body?.confirm === true, '请先确认查询范围。')
+        const { key, shop } = req.body
+        delete req.body.key
+        res.json(await inspectOrderFields(key, shop, client))
+      },
+    )
   app.post('/api/logout', (req, res) => {
     if (req.body?.endpoint) db.forget(req.body.endpoint)
     res.set('Set-Cookie', cookie('', 0)).json({ ok: true })

@@ -66,7 +66,7 @@ women,TEST1002,女装衬衫,2025-04-01 10:00,2025-04-03 16:00,HDD1002,250401-000
 
 [官方教程](https://www.huodingdong.com/help/settings/340.html)给出的地址为 `https://mcp.huodingdong.com/mcp`，使用 Streamable HTTP 和 `X-Mcp-Key`。本机版的操作见[Windows 说明](windows.md)。也可在个人版服务器的私有 `.env` 设置 `HDD_MCP_KEY` 后重启，登录后点「平台连接 → 管理 → 检测货叮咚连接」。托管版的检测只使用服务端全局密钥。演示环境不提供输入密钥的表单。
 
-检测通过 MCP 握手和分页的 `tools/list` 列出工具，不调用业务工具。按关键词筛选的报告仅供配置参考。请使用权限尽可能小的账号。请勿将真实密钥或检测报告推到 GitHub。
+检测通过 MCP 握手和分页的 `tools/list` 列出工具，不调用业务工具。报告列出所有工具的只读声明、可识别的字段结构和按关键词推测的类别。报告不包含字段值。Windows 本机版另有需单独确认的单店结构核验，具体步骤见 [Windows 说明](windows.md)。请使用权限尽可能小的账号。请勿将真实密钥或检测报告推到 GitHub。
 
 ### 4.2 确认权限后按店同步
 

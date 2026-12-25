@@ -1598,3 +1598,127 @@ summary {
 .inspectDone .row span {
   color: #6e7181;
 }
+.inspect .tableEntry {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #234f42;
+  background: #eff9f5;
+  border: 1px solid #d5ece1;
+  margin: 16px 0;
+  padding: 12px;
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+}
+.inspect .tableEntry:hover {
+  background: #e3f5ee;
+}
+.inspect .orderCheck {
+  background: #f7f8fa;
+  border-radius: 12px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.inspect .orderCheck p {
+  margin: 6px 0;
+}
+.inspect details {
+  font-size: 13px;
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.inspect details summary {
+  cursor: pointer;
+  color: #484e5a;
+  font-weight: 600;
+}
+.inspect details .row span {
+  font-family: monospace;
+  min-width: 0;
+}
+.inspect details .row b {
+  font-size: 12px;
+  flex: none;
+}
+.tableImport textarea {
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid #dee0e6;
+  border-radius: 10px;
+  font: inherit;
+  line-height: 1.6;
+}
+.tableImport textarea:focus {
+  outline: 2px solid #ffcca8;
+}
+.tableImport .subtle {
+  margin-top: 10px;
+}
+.tableImport .grid {
+  gap: 10px 14px;
+  margin: 15px 0;
+}
+.tableImport .grid label {
+  margin: 0;
+}
+.tableSteps {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #6c7181;
+  margin: 10px 0 20px;
+}
+.tableSteps span {
+  padding: 8px 0;
+  flex: 1;
+  text-align: center;
+  border-bottom: 3px solid #eef0f3;
+}
+.tableSteps .current {
+  color: #bd3d16;
+  font-weight: 600;
+  border-color: #fb6234;
+}
+.batchList {
+  max-height: 214px;
+  overflow: auto;
+  background: #f7f8fa;
+  border-radius: 10px;
+  padding: 3px 12px;
+  margin-top: 12px;
+}
+.batch {
+  padding: 10px 2px;
+  font-size: 13px;
+}
+.batch + .batch {
+  border-top: 1px solid #e4e7ed;
+}
+.batchList .batch {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.inspect .templateActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.inspect .templateActions :is(a, button) {
+  margin: 0;
+  font-size: 13px;
+}
+.inspect .tableEntry {
+  border-radius: 10px;
+}
+.tableImport label {
+  overflow-wrap: anywhere;
+}

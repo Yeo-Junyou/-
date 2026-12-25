@@ -12,4 +12,6 @@ coverage/
 .DS_Store
 portable/
 *.zip
-parcel-bell-mcp.json
+parcel-bell-mcp*.json
+
+!public/orders-template.csv

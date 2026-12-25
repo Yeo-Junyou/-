@@ -41,6 +41,8 @@ import {
 } from './ui'
 import { OrderForm, Settings, Score, Import, Detail, Connections, Share } from './panels'
 import { HddInspector } from './inspector'
+import { OrderImport } from './order-import'
+import { useDesktopAlerts } from './desktop-alerts'
 import './style.css'
 
 const pages = [
@@ -194,6 +196,7 @@ function App() {
     open(null)
     window.scrollTo(0, 0)
   }
+  const desktopAlerts = useDesktopAlerts(data, message)
   if (data === null) return <Login login={login} error={loginError} />
   if (!data)
     return (
@@ -243,6 +246,7 @@ function App() {
   const close = () => open(null)
   const edit = (o, pdd) => open({ type: 'edit', o, pdd })
   const context = {
+    desktopAlerts,
     data,
     save,
     fail,
@@ -529,9 +533,9 @@ function App() {
                   </option>
                 ))}
               </select>
-              <button onClick={() => open({ type: 'import' })}>
+              <button onClick={() => open({ type: data.desktop ? 'table' : 'import' })}>
                 <Upload size={16} />
-                导入 CSV
+                {data.desktop ? '导入订单表' : '导入 CSV'}
               </button>
             </div>
             <div className="orderrow legend">
@@ -575,6 +579,7 @@ function App() {
       </main>
       {modal?.type === 'edit' && <OrderForm {...context} order={modal.o} pdd={modal.pdd} />}
       {modal?.type === 'score' && <Score {...context} editing={modal.shop} />}
+      {modal?.type === 'table' && data.desktop && <OrderImport {...context} />}
       {modal?.type === 'import' && <Import {...context} />}
       {modal?.type === 'detail' && <Detail {...context} {...modal} />}
       {modal?.type === 'connections' && <Connections {...context} chosen={chosen} />}

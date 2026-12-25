@@ -31,6 +31,7 @@ const bundle = await build({
 })
 cpSync('dist', at('dist'), { recursive: true })
 cpSync('LICENSE', at('LICENSE.txt'))
+cpSync('public/orders-template.csv', at('订单导入模板.csv'))
 cpSync(join(runtime, 'node.exe'), at('node.exe'))
 cpSync(join(runtime, 'LICENSE'), at('NODE-LICENSE.txt'))
 const launcher = (args) =>

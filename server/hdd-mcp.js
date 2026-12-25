@@ -2,6 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { ListToolsResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { check, InputError } from './rules.js'
+import { access, orderCapability, orderSearch, sampleArgs, sampleFields } from './hdd-schema.js'
 
 // https://www.huodingdong.com/help/settings/340.html
 export const endpoint = 'https://mcp.huodingdong.com/mcp'
@@ -57,7 +58,7 @@ async function withSession(key, http, task, permittedTool) {
       return res
     },
   })
-  const client = new Client({ name: 'parcel-bell', version: '1.1.0' }, { capabilities: {} })
+  const client = new Client({ name: 'parcel-bell', version: '1.2.0' }, { capabilities: {} })
   const options = { timeout: deadline, signal: timeout }
   try {
     await client.connect(transport, options)
@@ -113,7 +114,8 @@ function metadata(tool, key) {
   return {
     name: safe(tool.name) ? tool.name : '[名称已隐藏]',
     categories: groups.filter(([, pattern]) => pattern.test(keywords)).map(([name]) => name),
-    readOnly: tool.annotations?.readOnlyHint === true && tool.annotations?.destructiveHint !== true,
+    access: access(tool),
+    readOnly: access(tool) === 'readOnly',
     input,
     required: input.filter((k) => tool.inputSchema?.required?.includes(k)),
     output,
@@ -124,7 +126,8 @@ export async function inspectHdd(key, http = fetch) {
     const all = tools.map((t) => metadata(t, key))
     return {
       total: all.length,
-      tools: all.filter((t) => t.categories.length),
+      tools: all,
+      orderCheck: orderCapability(tools, key),
       categories: groups.map(([name]) => name),
     }
   })
@@ -154,6 +157,39 @@ export async function queryHdd(key, name, args, http = fetch) {
       return JSON.parse(blocks[0].text)
     },
     name,
+  )
+}
+
+// A separate opt-in action for the authenticated desktop. No caller-supplied
+// tool name, arbitrary arguments, returned order values, or database writes.
+export async function inspectOrderFields(key, shop, http = fetch) {
+  return withSession(
+    key,
+    http,
+    async (client, tools, options) => {
+      const args = sampleArgs(tools, key, shop)
+      const result = await client.callTool(
+        { name: orderSearch, arguments: args },
+        undefined,
+        options,
+      )
+      check(!result.isError, '单条查询失败，请核对店铺 ID 和账号权限。')
+      let value = result.structuredContent
+      if (!value) {
+        const blocks = result.content.filter((c) => c.type === 'text')
+        check(blocks.length === 1, '没有可用的订单结构。')
+        value = JSON.parse(blocks[0].text)
+      }
+      return {
+        fields: sampleFields(
+          value,
+          tools.find((t) => t.name === orderSearch),
+          key,
+          shop,
+        ),
+      }
+    },
+    orderSearch,
   )
 }
 
