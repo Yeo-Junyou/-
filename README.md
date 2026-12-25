@@ -2,7 +2,7 @@
 
 给一个人管理两家马来西亚 TikTok Shop 店铺用的中文提醒工具。手机和电脑访问同一台服务器，按店铺分别设置预警、关联采购单并同步处理状态。支持安装为 PWA。
 
-**[下载 Windows 64 位本机版 v1.2.0（约 36 MB）](https://raw.githubusercontent.com/Yeo-Junyou/-/windows-v1.2.0/ParcelBell-Windows-v1.2.0-x64.zip)** · [查看导入界面](docs/order-import.png) · [查看密钥输入框](docs/connection-check.png) · [版本说明与校验值](https://github.com/Yeo-Junyou/-/releases/tag/v1.2.0)
+**[下载 Windows 64 位本机版 v1.3.0（约 36 MB）](https://raw.githubusercontent.com/Yeo-Junyou/-/windows-v1.3.0/ParcelBell-Windows-v1.3.0-x64.zip)** · [店铺查询设置](docs/order-sync.png) · [查看导入界面](docs/order-import.png) · [查看密钥输入框](docs/connection-check.png) · [版本说明与校验值](https://github.com/Yeo-Junyou/-/releases/tag/v1.3.0)
 
 ![电脑演示界面](docs/desktop.png)
 
@@ -10,14 +10,16 @@
 
 ## Windows 本机启动、导入与检测
 
-1. 在 Windows 电脑上点击上方下载链接，用 Edge 或 Chrome 按 **Ctrl + J** 找到 `ParcelBell-Windows-v1.2.0-x64.zip`。如果没有开始下载，请[打开文件页](https://github.com/Yeo-Junyou/-/blob/windows-v1.2.0/ParcelBell-Windows-v1.2.0-x64.zip)，点击下载箭头（Download raw file）。
+1. 在 Windows 电脑上点击上方下载链接，用 Edge 或 Chrome 按 **Ctrl + J** 找到 `ParcelBell-Windows-v1.3.0-x64.zip`。如果没有开始下载，请[打开文件页](https://github.com/Yeo-Junyou/-/blob/windows-v1.3.0/ParcelBell-Windows-v1.3.0-x64.zip)，点击下载箭头（Download raw file）。
 2. 右键点击压缩包，选择「全部解压缩」。进入新解压的 `ParcelBell` 文件夹。遇到过 `spawn EPERM` 请双击 **Manual.cmd**，其他电脑可双击 **Start.cmd** 尝试自动打开。请只运行其中一个，并保持命令窗口开启。
 3. 手动模式下或浏览器没有自动打开时，把命令窗口里以 `http://127.0.0.1:` 开头的完整一次性地址复制到这台电脑的浏览器地址栏。请保留 `#launch=` 及后面的字符，切勿分享这个地址。
 4. 需要电脑通知时，先关闭检测弹窗，点「提醒设置 → 开启本次电脑通知」，允许系统通知。保持页面与命令窗口运行。
 5. 进入「订单关联 → 导入订单表」。可用[中文空白模板](public/orders-template.csv)，也可以选择 UTF-8 CSV 或粘贴 Excel 表格。先匹配店铺、列名并预览，再确认导入。导入不需要密钥。
 6. 要检查货叮咚时，请按[Windows 图文说明](docs/windows.md)操作。检测只读目录，单店结构核验是另一个可选步骤。读取工具目录成功不表示已开通真实订单同步。
 
-本机版按已导入或手动录入的数据提醒。订单与发货状态变化后需重新导入或手动更新。自动同步、手机推送需要另行部署和验证。请勿把密钥、报告、客户资料、订单表或数据目录放入仓库。
+7. 如需定时查询，先阅读[给货叮咚客服的问题](docs/huodingdong-support.txt)，核实账号权限、平台取值和查询频率后再点「设置店铺订单查询」。此独立功能仅限本机和只读子账号。未声明只读时，需要货叮咚确认该工具仅供查询，且由你在本机逐项确认。先预览，核对后再启动。
+
+手动录入与表格导入仍可独立使用。可选查询每次读取近 7 个马来西亚自然日，按店铺和经核对的单号更新。报错会停止。发货截止时间、采购进度和评分需要其他数据源或手动补录。手机推送需要另行部署。请勿把密钥、报告、客户资料、订单表或数据目录放入仓库。
 
 从源码运行可使用 Node.js 24，依次执行 `npm ci`、`npm run build`、`npm run desktop`。在非 Windows 系统请手动打开终端给出的本机一次性地址。
 

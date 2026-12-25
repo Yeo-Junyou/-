@@ -40,6 +40,7 @@ import {
   PlatformIcon,
 } from './ui'
 import { OrderForm, Settings, Score, Import, Detail, Connections, Share } from './panels'
+import { OrderSync } from './order-sync'
 import { HddInspector } from './inspector'
 import { OrderImport } from './order-import'
 import { useDesktopAlerts } from './desktop-alerts'
@@ -323,6 +324,22 @@ function App() {
           </div>
         </header>
         {offline && <div className="warn">暂时无法连接服务器，当前为上次加载的订单。</div>}
+        {data.monitor && (data.monitor.active || data.monitor.error) && (
+          <button
+            className={'monitorBar ' + (data.monitor.error ? 'monitorError' : '')}
+            onClick={() => open({ type: 'monitor' })}
+          >
+            <RefreshCw size={16} />
+            {data.monitor.error
+              ? '货叮咚查询已暂停 · 查看原因'
+              : '货叮咚 · ' +
+                (data.monitor.busy ? '读取中' : data.monitor.stores.length + ' 家店每 5 分钟查询') +
+                ' · 本次跳过 ' +
+                data.monitor.stores.reduce((n, s) => n + s.skipped, 0) +
+                ' 单 · 管理'}
+            <ChevronRight size={16} />
+          </button>
+        )}
         {syncIssue && (
           <button className="warn" onClick={showConnections}>
             部分平台同步失败，请检查连接和授权有效期。查看详情 →
@@ -501,8 +518,16 @@ function App() {
                     <BellRing size={19} />
                   </span>
                   <div className="desc">
-                    <strong>手机与电脑通知</strong>
-                    <small>{demo ? '试用本机通知' : data.devices + ' 台设备订阅'}</small>
+                    <strong>{data.desktop ? '本次电脑通知' : '手机与电脑通知'}</strong>
+                    <small>
+                      {data.desktop
+                        ? desktopAlerts.enabled
+                          ? '已开启'
+                          : '待开启'
+                        : demo
+                          ? '试用本机通知'
+                          : data.devices + ' 台设备订阅'}
+                    </small>
                   </div>
                   <ChevronRight size={18} />
                 </button>
@@ -583,6 +608,7 @@ function App() {
       {modal?.type === 'import' && <Import {...context} />}
       {modal?.type === 'detail' && <Detail {...context} {...modal} />}
       {modal?.type === 'connections' && <Connections {...context} chosen={chosen} />}
+      {modal?.type === 'monitor' && data.desktop && <OrderSync {...context} />}
       {modal?.type === 'inspect' && <HddInspector {...context} />}
       {modal?.type === 'share' && <Share {...context} pdd={modal.pdd} />}
       {toaster &&

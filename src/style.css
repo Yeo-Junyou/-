@@ -1722,3 +1722,98 @@ summary {
 .tableImport label {
   overflow-wrap: anywhere;
 }
+.syncEntry,
+.monitorBar,
+.stopSync {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 10px;
+  font-size: 14px;
+  padding: 10px;
+  line-height: 1.5;
+}
+.syncEntry {
+  background: #fff4ee;
+  color: #bd4520;
+  border: 1px solid #ffdeca;
+}
+.stopSync {
+  color: #606575;
+  margin-top: 8px;
+}
+.syncEntry:hover,
+.stopSync:hover {
+  background: #ffede2;
+  color: #b14010;
+}
+.monitorBar {
+  background: #e4f6ec;
+  color: #196a4e;
+  margin: 0 0 16px;
+}
+.monitorError {
+  background: #fff0df;
+  color: #ac4312;
+}
+.orderSync .tick {
+  align-items: flex-start;
+  line-height: 1.55;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.orderSync .tick input {
+  flex: none;
+  margin-top: 2px;
+}
+.orderSync .grid {
+  gap: 10px;
+  margin: 14px 0 8px;
+}
+.orderSync .grid label {
+  margin: 0;
+}
+.orderSync .support {
+  background: #f7f8fa;
+  border-radius: 10px;
+  padding: 12px;
+}
+.orderSync small {
+  line-height: 1.7;
+}
+.orderSync .note {
+  font-size: 13px;
+}
+.syncShop {
+  border: 1px solid #e4e6ee;
+  border-radius: 12px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.syncShop p {
+  margin: 5px 0;
+}
+.sampleGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.45fr 1fr;
+  font-size: 12px;
+  gap: 9px 4px;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.sampleGrid strong {
+  font-weight: 500;
+  color: #666b78;
+}
+@media (max-width: 480px) {
+  .sampleGrid {
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    font-size: 11px;
+  }
+  .syncShop {
+    padding: 8px;
+  }
+  .orderSync .grid {
+    grid-template-columns: 1fr;
+  }
+}

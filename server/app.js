@@ -6,7 +6,8 @@ import { check, settings, validateShop, InputError } from './rules.js'
 import { createSync } from './connectors.js'
 import { createPush, validateSubscription } from './notify.js'
 import { seed } from './demo.js'
-import { inspectHdd, inspectOrderFields } from './hdd-mcp.js'
+import { createOrderMonitor } from './hdd-orders.js'
+import { inspectHdd, inspectOrderFields, getDesktopPages } from './hdd-mcp.js'
 
 function equal(a, b) {
   return (
@@ -37,6 +38,9 @@ export function buildApp(
   const push = createPush(db, env.PUSH_SUBJECT, send)
   const changed = () => push.tick().catch(() => console.warn('提醒检查失败'))
   const sync = createSync(db, env, changed, client)
+  const monitor = desktop
+    ? createOrderMonitor(db, (params) => getDesktopPages(params, client), changed)
+    : null
   const secure = env.ALLOW_HTTP_LOCAL !== '1'
   const sessionSecret = randomBytes(32)
   const sign = (ts) => createHmac('sha256', sessionSecret).update(ts).digest('hex')
@@ -130,13 +134,18 @@ export function buildApp(
         .all()
         .map((r) => [r.id.slice(7), Number(r.value)]),
     )
+    const current = monitor?.status()
+    const syncState = sync.status()
+    for (const { shop } of current?.stores || [])
+      syncState[shop + ':hdd'] = { success: current.last, busy: current.busy }
     res.json({
       ...db.snapshot(),
       demo,
       desktop,
       hddCheck: demo ? null : desktop ? 'local' : env.HDD_MCP_KEY ? 'server' : null,
       bridge,
-      sync: sync.status(),
+      sync: syncState,
+      monitor: current,
       pushKey: push.publicKey,
       devices: db.devices().length,
       lastPushFailure: db.get('pushError'),
@@ -174,7 +183,28 @@ export function buildApp(
         res.json(await inspectOrderFields(key, shop, client))
       },
     )
+  if (monitor) {
+    const limit = rateLimit({
+      windowMs: 60000,
+      limit: 6,
+      legacyHeaders: false,
+      message: { error: '短时间核对次数过多，请稍后再试。' },
+    })
+    app.post('/api/hdd/orders/preview', limit, async (req, res) => {
+      const body = { ...req.body }
+      if (req.body) delete req.body.key
+      res.json(await monitor.preview(body))
+    })
+    app.post('/api/hdd/orders/start', limit, async (req, res) =>
+      res.json(await monitor.start(req.body || {})),
+    )
+    app.post('/api/hdd/orders/stop', (_, res) => {
+      monitor.stop()
+      res.json(monitor.status())
+    })
+  }
   app.post('/api/logout', (req, res) => {
+    monitor?.stop()
     if (req.body?.endpoint) db.forget(req.body.endpoint)
     res.set('Set-Cookie', cookie('', 0)).json({ ok: true })
   })

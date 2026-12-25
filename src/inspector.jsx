@@ -22,7 +22,7 @@ function download(report) {
 }
 
 const reasons = {
-  unknown: '未声明只读权限，暂不查询订单。',
+  unknown: '未声明只读，本次检测未查询订单。取得官方确认并配置只读子账号后，可单独预览。',
   notReadOnly: '工具明确标为非只读，已阻止调用。',
   destructive: '工具标注可能修改数据，已阻止调用。',
   duplicate: '发现多个同名订单工具，暂不调用。',
@@ -130,6 +130,17 @@ export function HddInspector({ data, request, close, open }) {
             导入订单表 · 无需密钥
           </button>
         )}
+        {local && (
+          <button
+            type="button"
+            className="syncEntry"
+            disabled={busy}
+            onClick={() => open({ type: 'monitor' })}
+          >
+            <ShieldCheck size={17} />
+            {data.monitor?.active ? '管理定时查询' : '设置店铺订单查询'} · v1.3
+          </button>
+        )}
         {report ? (
           <div className="inspectDone">
             <h3 className="inline">
@@ -139,7 +150,11 @@ export function HddInspector({ data, request, close, open }) {
             <div className="orderCheck">
               <b>订单查询 · hdd_order_search</b>
               <p>{reasons[report.orderCheck?.state] || '请重新检测。'}</p>
-              <small>目录检测未读取订单，自动同步未开启。可先导入表格生成提醒。</small>
+              <small>
+                {data.monitor?.active
+                  ? '本机正在执行独立授权的订单查询。'
+                  : '目录检测未读取订单。可先导入表格生成提醒。'}
+              </small>
             </div>
             {local && report.orderCheck?.state === 'readOnly' && (
               <OrderSample request={request} report={report} setReport={setReport} />
@@ -202,7 +217,7 @@ export function HddInspector({ data, request, close, open }) {
                   }}
                   placeholder="粘贴到本机，检测后清空"
                 />
-                <small>本机程序只向上方官方地址发送密钥，不保存密钥。</small>
+                <small>此处仅检测目录，密钥只发往货叮咚官方，不写入磁盘。</small>
               </label>
             )}
             {error && (

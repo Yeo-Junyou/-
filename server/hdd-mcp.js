@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { ListToolsResultSchema } from '@modelcontextprotocol/sdk/types.js'
+import { readPages } from './hdd-orders.js'
 import { check, InputError } from './rules.js'
 import { access, orderCapability, orderSearch, sampleArgs, sampleFields } from './hdd-schema.js'
 
@@ -19,7 +20,7 @@ const deadline = 30000
 // Protocol discovery is strictly separated from a scheduled read of the one
 // configured tool. No raw descriptions, defaults, examples or error bodies
 // are forwarded to the browser or diagnostic report.
-async function withSession(key, http, task, permittedTool) {
+async function withSession(key, http, task, permittedTool, cancel) {
   check(
     typeof key === 'string' && /^[\x21-\x7e]{1,2048}$/.test(key),
     '请填写完整的货叮咚 MCP Key，不含空格、引号或换行。',
@@ -51,14 +52,18 @@ async function withSession(key, http, task, permittedTool) {
         headers,
         redirect: 'manual',
         credentials: 'omit',
-        signal: AbortSignal.any([timeout, ...(init.signal ? [init.signal] : [])]),
+        signal: AbortSignal.any([
+          timeout,
+          ...(init.signal ? [init.signal] : []),
+          ...(cancel ? [cancel] : []),
+        ]),
       })
       if (init.method === 'POST') status = res.status
       if (res.status >= 300 && res.status < 400) throw Error('unexpected redirect')
       return res
     },
   })
-  const client = new Client({ name: 'parcel-bell', version: '1.2.0' }, { capabilities: {} })
+  const client = new Client({ name: 'parcel-bell', version: '1.3.0' }, { capabilities: {} })
   const options = { timeout: deadline, signal: timeout }
   try {
     await client.connect(transport, options)
@@ -206,4 +211,30 @@ export function orderArgs(template, shop, since) {
   })
   check(linked.size === 2, '查询参数需要 {shop} 和 {since}。')
   return args
+}
+
+// Only the desktop order workflow supplies this fixed contract. It independently
+// re-checks the live catalog on every read. Generic MCP calls stay hint-gated.
+export async function getDesktopPages(params, http = fetch) {
+  return withSession(
+    params.key,
+    http,
+    async (client, tools, options) => {
+      async function call(args) {
+        const result = await client.callTool(
+          { name: orderSearch, arguments: args },
+          undefined,
+          options,
+        )
+        check(!result.isError, '订单查询失败，请核对平台名称、店铺 ID 及子账号权限。')
+        if (result.structuredContent) return result.structuredContent
+        const text = result.content.filter((c) => c.type === 'text')
+        check(text.length === 1, '货叮咚未返回可识别的查询结果。')
+        return JSON.parse(text[0].text)
+      }
+      return readPages({ ...params, tools, call })
+    },
+    orderSearch,
+    params.signal,
+  )
 }

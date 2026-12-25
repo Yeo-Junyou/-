@@ -32,6 +32,10 @@ const bundle = await build({
 cpSync('dist', at('dist'), { recursive: true })
 cpSync('LICENSE', at('LICENSE.txt'))
 cpSync('public/orders-template.csv', at('订单导入模板.csv'))
+write(
+  at('货叮咚客服问题.txt'),
+  '\uFEFF' + read('docs/huodingdong-support.txt', 'utf8').replace(/\r?\n/g, '\r\n'),
+)
 cpSync(join(runtime, 'node.exe'), at('node.exe'))
 cpSync(join(runtime, 'LICENSE'), at('NODE-LICENSE.txt'))
 const launcher = (args) =>

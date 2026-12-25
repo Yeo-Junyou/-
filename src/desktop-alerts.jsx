@@ -62,7 +62,9 @@ export function DesktopAlerts({ alerts }) {
       <button className={alerts.enabled ? '' : 'primary'} onClick={alerts.toggle}>
         {alerts.enabled ? '关闭本次电脑通知' : '开启本次电脑通知'}
       </button>
-      <p className="note">本机版使用当前表格及手动记录。手机推送需另行部署常驻的 HTTPS 服务。</p>
+      <p className="note">
+        本机版按导入、授权查询和手动记录生成提醒。手机推送需另行部署常驻的 HTTPS 服务。
+      </p>
     </>
   )
 }

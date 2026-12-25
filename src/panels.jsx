@@ -404,6 +404,11 @@ export function Connections({ close, chosen, data, open }) {
               <ArrowRight size={16} />
             </button>
           )}
+          {id === 'hdd' && data.desktop && (
+            <button className="inspectEntry" onClick={() => open({ type: 'monitor' })}>
+              管理店铺订单查询 <ArrowRight size={16} />
+            </button>
+          )}
           {chosen.map((s) => {
             const sync = data.sync[s + ':' + id],
               bridge = data.bridge[s + ':' + id]

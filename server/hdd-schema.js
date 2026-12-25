@@ -26,7 +26,12 @@ export function schemaFields(root, key) {
       const [, group, name] = node.$ref.split('/')
       if (Object.hasOwn(root[group] || {}, name)) walk(root[group][name], path, depth + 1)
     }
-    if (path && types.includes(node.type)) paths.set(path, node.type)
+    if (
+      path &&
+      types.includes(node.type) &&
+      (node.type !== 'null' || !paths.has(path) || paths.get(path) === 'unknown')
+    )
+      paths.set(path, node.type)
     for (const [name, value] of Object.entries(node.properties || {})) {
       if (!field(name, key)) continue
       const child = path ? path + '.' + name : name
