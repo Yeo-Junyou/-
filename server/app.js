@@ -1,0 +1,210 @@
+import express from 'express'
+import { rateLimit } from 'express-rate-limit'
+import { createHmac, timingSafeEqual, randomBytes } from 'node:crypto'
+import { columns, importCsv } from './store.js'
+import { check, settings, validateShop, InputError } from './rules.js'
+import { createSync } from './connectors.js'
+import { createPush, validateSubscription } from './notify.js'
+import { seed } from './demo.js'
+
+function equal(a, b) {
+  return (
+    typeof a === 'string' &&
+    typeof b === 'string' &&
+    Buffer.byteLength(a) === Buffer.byteLength(b) &&
+    timingSafeEqual(Buffer.from(a), Buffer.from(b))
+  )
+}
+export function buildApp(db, { demo = false, env = process.env, client, send } = {}) {
+  const app = express()
+  if (demo) {
+    env = {}
+    if (!db.get('seeded')) {
+      seed(db)
+      db.set('seeded', true)
+    }
+  }
+  const password = env.APP_PASSWORD
+  check(
+    demo || password?.length >= 16,
+    '请在 .env 设置至少 16 位随机 APP_PASSWORD，试用请运行 npm run demo',
+  )
+  const push = createPush(db, env.PUSH_SUBJECT, send)
+  const changed = () => push.tick().catch(() => console.warn('提醒检查失败'))
+  const sync = createSync(db, env, changed, client)
+  const secure = env.ALLOW_HTTP_LOCAL !== '1'
+  const sessionSecret = randomBytes(32)
+  const sign = (ts) => createHmac('sha256', sessionSecret).update(ts).digest('hex')
+  const cookie = (val, age) =>
+    'parcel_session=' +
+    val +
+    '; Max-Age=' +
+    age +
+    '; Path=/; HttpOnly; SameSite=Strict' +
+    (secure ? '; Secure' : '')
+  app.disable('x-powered-by')
+  app.use((req, res, next) => {
+    res.set({
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy':
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'",
+    })
+    if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store')
+    if (req.method === 'POST' && !req.is('application/json'))
+      return res.status(415).json({ error: '需要 JSON' })
+    next()
+  })
+  app.use(express.json({ limit: '1mb' }))
+  app.get('/health', (_, res) => res.json({ ok: true }))
+  app.post(
+    '/api/login',
+    rateLimit({
+      limit: 12,
+      windowMs: 60000,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { error: '请稍后重试' },
+    }),
+    (req, res) => {
+      if (!demo && !equal(req.body?.password, password))
+        return res.status(401).json({ error: '访问密码有误' })
+      const ts = String(Date.now() + 30 * 86400000)
+      res.set('Set-Cookie', cookie(ts + '.' + sign(ts), 30 * 86400)).json({ ok: true })
+    },
+  )
+  // For a trusted, owner-operated adapter. This is not a raw platform webhook.
+  app.post('/api/bridge/:source/:shop', (req, res) => {
+    const { shop, source } = req.params
+    validateShop(shop)
+    check(['hdd', 'pdd', 'tt', 'tracking'].includes(source), '未知数据源')
+    const token = env[shop.toUpperCase() + '_' + source.toUpperCase() + '_BRIDGE']
+    if (!token || token.length < 32 || !equal(req.headers.authorization, 'Bearer ' + token))
+      return res.status(401).json({ error: '未授权' })
+    const { id, pdd, paid, sent, status, updated } = req.body
+    check(updated, '需要更新时间')
+    let p = { ...req.body, shop }
+    if (source === 'pdd') p = { shop, id, pdd, paid, sent, updated }
+    if (source === 'tracking') {
+      check(
+        ['failed', 'out', 'delivered'].includes(status) && db.getOrder(shop + ':' + id),
+        '请先关联订单并确认物流状态',
+      )
+      p = { shop, id, status, updated }
+    }
+    db.save(p, source)
+    db.set('bridge:' + shop + ':' + source, Date.now())
+    changed()
+    res.json({ ok: true })
+  })
+  app.use('/api', (req, res, next) => {
+    if (demo) return next()
+    const [ts, sig] = (
+      req.headers.cookie?.match(/(?:^|; *)parcel_session=([^;]+)/)?.[1] || ''
+    ).split('.')
+    if (!sig || Number(ts) <= Date.now() || !equal(sig, sign(ts)))
+      return res.status(401).json({ error: '请登录' })
+    next()
+  })
+  app.get('/api/state', (_, res) => {
+    const bridge = Object.fromEntries(
+      db.db
+        .prepare("SELECT id,value FROM kv WHERE id LIKE 'bridge:%'")
+        .all()
+        .map((r) => [r.id.slice(7), Number(r.value)]),
+    )
+    res.json({
+      ...db.snapshot(),
+      demo,
+      bridge,
+      sync: sync.status(),
+      pushKey: push.publicKey,
+      devices: db.devices().length,
+      lastPushFailure: db.get('pushError'),
+    })
+  })
+  app.post('/api/logout', (req, res) => {
+    if (req.body?.endpoint) db.forget(req.body.endpoint)
+    res.set('Set-Cookie', cookie('', 0)).json({ ok: true })
+  })
+  app.post('/api/order', (req, res) => {
+    const { shop, id, title, created, deadline, hdd, pdd, paid, sent, tracking, status, modified } =
+      req.body
+    db.save({
+      shop,
+      id,
+      title,
+      created,
+      deadline,
+      hdd,
+      pdd,
+      paid,
+      sent,
+      tracking,
+      status,
+      modified,
+    })
+    changed()
+    res.json({ ok: true })
+  })
+  app.post('/api/dismiss', (req, res) => {
+    db.dismiss(req.body.id, !!req.body.done)
+    res.json({ ok: true })
+  })
+  app.post('/api/config', (req, res) => {
+    validateShop(req.body.shop)
+    db.set('config:' + req.body.shop, settings(req.body))
+    changed()
+    res.json({ ok: true })
+  })
+  app.post('/api/score', (req, res) => {
+    const { shop, value } = req.body
+    validateShop(shop)
+    check(typeof value === 'number' && value >= 0 && value <= 5, '请输入 0 到 5 的评分')
+    db.set('score:' + shop, { value, at: Date.now() })
+    changed()
+    res.json({ ok: true })
+  })
+  app.get('/api/template.csv', (_, res) =>
+    res
+      .attachment('template.csv')
+      .type('text/csv')
+      .send('\ufeff' + columns.join(',') + '\r\n'),
+  )
+  app.post('/api/import', (req, res) => {
+    const count = importCsv(db, req.body.csv)
+    changed()
+    res.json({ count })
+  })
+  app.post('/api/subscribe', (req, res) => {
+    check(push.publicKey, '未配置推送服务')
+    validateSubscription(req.body)
+    db.subscribe(req.body)
+    changed()
+    res.json({ ok: true })
+  })
+  app.post('/api/unsubscribe', (req, res) => {
+    db.forget(req.body.endpoint)
+    res.json({ ok: true })
+  })
+  app.post('/api/test', async (req, res) => {
+    await push.test(req.body.endpoint)
+    res.json({ ok: true })
+  })
+  app.use('/api', (_, res) => res.status(404).json({ error: '路径不存在' }))
+  app.use(express.static('dist'))
+  app.use((err, req, res, next) => {
+    const bad = err instanceof InputError || err.status === 400 || err.status === 413
+    res
+      .status(bad ? 400 : 500)
+      .json({
+        error:
+          err instanceof InputError
+            ? err.message
+            : bad
+              ? '请求格式不正确或数据过大'
+              : '操作失败，请检查服务器配置',
+      })
+  })
+  return { app, sync, changed }
+}
